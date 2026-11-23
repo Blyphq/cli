@@ -1,4 +1,5 @@
 import { S3SourcePanel } from "./s3-source-panel";
+import { S3SetupDialog, type S3SetupConnection } from "./s3-setup-dialog";
 import { useEffect, useState, type ComponentProps } from "react";
 import { Moon, Sun } from "lucide-react";
 import { useTheme } from "next-themes";
@@ -27,6 +28,7 @@ import { PanelSkeleton } from "@/components/studio/studio-skeletons";
 import { ProjectSwitcher } from "@/components/studio/project-switcher";
 import { StudioToolbar } from "@/components/studio/studio-toolbar";
 import { AppSidebar } from "@/components/app-sidebar";
+import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import { cn } from "@/lib/utils";
 import {
@@ -57,6 +59,7 @@ import {
   isPaymentsSection,
 } from "@/lib/studio";
 import { formatDurationMs } from "@/lib/studio";
+import { useTRPCClient } from "@/utils/trpc";
 
 function StudioSectionNavigation(props: ComponentProps<typeof SectionNavPanel>) {
   const { setOpenMobile } = useSidebar();
@@ -141,11 +144,27 @@ function StreamingIndicator({ active }: { active: boolean }) {
 
 export interface StudioPageProps {
   navigate: (opts: { search: { project?: string } }) => void;
-  search: { project?: string };
+  search: { project?: string; s3?: boolean };
 }
 
 export function StudioPage({ navigate, search }: StudioPageProps) {
   const projectPath = search.project ?? "";
+  const client = useTRPCClient();
+  const [s3Connection, setS3Connection] = useState<S3SetupConnection | null>();
+  const [s3DialogOpen, setS3DialogOpen] = useState(false);
+  const s3SourceId = s3Connection?.id;
+  useEffect(() => {
+    if (!search.s3) return;
+    let active = true;
+    void client.studio.restoreS3Source.mutate()
+      .catch(() => null)
+      .then((source) => {
+        if (!active) return;
+        setS3Connection(source);
+        setS3DialogOpen(!source);
+      });
+    return () => { active = false; };
+  }, [client, search.s3]);
   const [overviewConnectedAt, setOverviewConnectedAt] = useState(() =>
     new Date().toISOString(),
   );
@@ -185,6 +204,8 @@ export function StudioPage({ navigate, search }: StudioPageProps) {
 
   const studioData = useStudioData({
     projectPath,
+    s3Setup: search.s3,
+    sourceId: s3SourceId,
     filters,
     offset,
     grouping,
@@ -659,7 +680,25 @@ export function StudioPage({ navigate, search }: StudioPageProps) {
             <ThemeToggle />
           </header>
           <div className="min-h-full p-4 text-foreground xl:p-6">
-            {metaQuery.data?.logs.s3 ? <S3SourcePanel source={metaQuery.data.logs.s3} dataset={studioData.s3Dataset}/> : null}
+            {search.s3 ? (
+              <S3SetupDialog
+                key={s3SourceId}
+                open={s3DialogOpen}
+                source={s3Connection ?? undefined}
+                onOpenChange={setS3DialogOpen}
+                onConfigured={(source) => {
+                  setS3Connection(source);
+                  setS3DialogOpen(false);
+                }}
+              />
+            ) : null}
+            {metaQuery.data?.logs.s3 ? (
+              <S3SourcePanel
+                source={metaQuery.data.logs.s3}
+                dataset={studioData.s3Dataset}
+                onConfigure={search.s3 ? () => setS3DialogOpen(true) : undefined}
+              />
+            ) : null}
             <div key={section} className="blyp-fade-up mx-auto grid max-w-[1720px] gap-5">
               <div
                 className={
@@ -673,6 +712,11 @@ export function StudioPage({ navigate, search }: StudioPageProps) {
           hasBackendError ? (
             <ErrorState
               title="Studio backend failed"
+              action={search.s3 && !metaQuery.data?.logs.s3 ? (
+                <Button variant="outline" size="sm" onClick={() => setS3DialogOpen(true)}>
+                  Configure S3
+                </Button>
+              ) : undefined}
               description={
                 metaQuery.error?.message ??
                 configQuery.error?.message ??
@@ -695,6 +739,13 @@ export function StudioPage({ navigate, search }: StudioPageProps) {
                 "Unknown Studio error"
               }
             />
+          ) : search.s3 && s3Connection === undefined ? (
+            <PanelSkeleton rows={6} />
+          ) : search.s3 && !s3SourceId ? (
+            <div className="grid justify-items-center gap-3 py-12 text-center">
+              <p className="text-sm text-muted-foreground">Choose an S3 bucket to browse Blyp logs.</p>
+              <Button variant="outline" onClick={() => setS3DialogOpen(true)}>Configure S3</Button>
+            </div>
           ) : isProjectInvalid ? (
             <ErrorState
               title="Target project is invalid"

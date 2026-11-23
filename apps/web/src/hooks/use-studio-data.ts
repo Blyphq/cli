@@ -25,6 +25,8 @@ import { useTRPC } from "@/utils/trpc";
 
 export interface UseStudioDataParams {
   projectPath: string;
+  s3Setup?: boolean;
+  sourceId?: string;
   filters: StudioFilters;
   offset: number;
   grouping: StudioGroupingMode;
@@ -37,6 +39,8 @@ export interface UseStudioDataParams {
 
 export function useStudioData({
   projectPath,
+  s3Setup,
+  sourceId,
   filters,
   offset,
   grouping,
@@ -61,8 +65,10 @@ export function useStudioData({
       ? undefined
       : section;
 
+  const waitingForS3 = s3Setup && !sourceId;
   const initialMetaQuery = useQuery({
-    ...trpc.studio.meta.queryOptions({ projectPath }),
+    ...trpc.studio.meta.queryOptions({ projectPath, sourceId }),
+    enabled: !waitingForS3,
     refetchInterval: query => query.state.data?.logs.mode === "s3" ? false : 1000,
   });
   const s3Dataset = useS3Dataset(initialMetaQuery.data?.logs.s3, projectPath);
@@ -334,9 +340,10 @@ export function useStudioData({
       (selection?.kind === "record" || selection?.kind === "error-occurrence"),
   });
 
-  const assistantStatusQuery = useQuery(
-    trpc.studio.assistantStatus.queryOptions({ projectPath, ...sourceContext }),
-  );
+  const assistantStatusQuery = useQuery({
+    ...trpc.studio.assistantStatus.queryOptions({ projectPath, ...sourceContext }),
+    enabled: !waitingForS3 && (!sourceId || !!sourceContext.sourceId),
+  });
 
   const files = filesQuery.data?.files ?? [];
   const entries = logsQuery.data?.entries ?? [];

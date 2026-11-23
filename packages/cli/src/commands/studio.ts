@@ -29,11 +29,13 @@ const STUDIO_REQUEST_TIMEOUT_MS = 1_500;
 export const studioCommand: CommandDefinition = {
   name: "studio",
   description: "Start or manage the local Studio workflow.",
-  usage: "blyp studio [targetPath] [--source s3://bucket/prefix] [--region region] [--endpoint URL] [--force-path-style]",
+  usage: "blyp studio s3 | blyp studio [targetPath] [--source s3://bucket/prefix] [--region region] [--endpoint URL] [--force-path-style]",
   async run(context: CommandContext): Promise<void> {
     const options = parseStudioSourceArgs(context.argv, context.cwd);
     const { targetProjectPath } = options;
-    const inspectionTarget = options.source ?? targetProjectPath;
+    const activity = options.configureS3
+      ? "Configure an S3 bucket in Studio"
+      : `Inspecting ${options.source ?? targetProjectPath}`;
 
     const relativeToCwd = path.relative(context.cwd, targetProjectPath);
     if (relativeToCwd.startsWith("..") || path.isAbsolute(relativeToCwd)) {
@@ -44,7 +46,9 @@ export const studioCommand: CommandDefinition = {
 
     if (options.hasProject && !options.source) await ensureStudioAiSetup(targetProjectPath);
 
-    const studioUrl = getStudioUrl(targetProjectPath);
+    const url = new URL(getStudioUrl(options.configureS3 ? undefined : targetProjectPath));
+    if (options.configureS3) url.searchParams.set("s3", "true");
+    const studioUrl = url.toString();
     const status = spinner();
     const workspaceRoot = await resolveWorkspaceRoot(context.cwd);
     const webAppDir = workspaceRoot ? await resolveWebAppDir(context.cwd) : null;
@@ -57,7 +61,7 @@ export const studioCommand: CommandDefinition = {
 
     if (frontendIsRunning) {
       status.stop("Studio frontend is already running");
-      showInfo(`Inspecting ${inspectionTarget}`);
+      showInfo(activity);
       await openStudioBrowser(studioUrl);
       return;
     }
@@ -87,7 +91,7 @@ export const studioCommand: CommandDefinition = {
       await openStudioBrowser(studioUrl);
       showNote(
         "Studio",
-        `Inspecting ${inspectionTarget}\nFrontend running at ${studioUrl}\nPress Ctrl-C to stop it.`,
+        `${activity}\nFrontend running at ${studioUrl}\nPress Ctrl-C to stop it.`,
       );
       await forwardSignalsUntilExit(child);
     } catch (error) {

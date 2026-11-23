@@ -1,5 +1,8 @@
 // Blyp S3 format v1. Keep this SDK-free protocol reader in sync with the
 // writer's golden fixtures; Studio can inspect buckets without a core install.
+export const S3_MAX_RANGE_DAYS = 90;
+export const S3_MAX_RANGE_MS = S3_MAX_RANGE_DAYS * 86_400_000;
+
 export interface S3Connection {
   bucket: string;
   prefix?: string;

@@ -390,6 +390,7 @@ function DateFilterPicker({
         </div>
         <Calendar
           mode="single"
+          defaultMonth={selectedDate}
           selected={selectedDate}
           onSelect={(nextDate) => {
             onChange(toCalendarFilterValue(nextDate ?? null, boundary));

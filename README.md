@@ -237,7 +237,23 @@ blyp-cli/
 
 ## S3 sources in Studio
 
-Studio reads `destination: 's3'` from a project config, or opens a bucket prefix directly:
+Open the S3 setup dialog from any directory:
+
+```sh
+blyp studio s3
+```
+
+Enter the bucket URI, such as `s3://production-logs/orders/production`, and set
+the region if needed. Expand **Endpoint and credentials** for an S3-compatible
+provider, path-style URLs, or access keys. Blank keys use the AWS SDK credential
+chain. Choose **Store content in cookie** to restore the bucket settings and
+entered keys after refreshing the page. The cookie is encrypted using an
+in-memory key that expires when the Studio process stops.
+After choosing **Use bucket**, pick a preset or a custom date range and select
+**Load logs**.
+
+Studio also reads `destination: 's3'` from a project config or accepts a bucket
+prefix on the command line:
 
 ```sh
 blyp studio --source s3://production-logs/orders/production --region eu-west-1
@@ -255,12 +271,13 @@ Every view shares a versioned dataset. Each load adds a bounded grant (by defaul
 records, and 25 MiB decoded data). Up to five grants are available by default.
 **Load more** resumes without duplicate downloads; partial charts and counts are
 labeled. Live refresh shares the same allowance and pauses on hidden pages or
-exhausted budgets. Selected ranges may span at most seven days.
+exhausted budgets. Custom ranges can span up to 90 days. Long ranges can return
+partial results if the read allowance is exhausted before all hours are scanned.
 
 Configure limits and cache behavior under `studio.s3` in the Blyp config. The default
 server cache is a 512 MiB disk LRU under `~/.blyp/cache/s3` with a 24-hour idle TTL;
-`cache: { mode: 'memory' }` avoids disk caching. Credentials and raw S3 configuration
-stay on the server. Only Blyp format v1 gzip NDJSON batches are supported.
+`cache: { mode: 'memory' }` avoids disk caching. Only Blyp format v1 gzip NDJSON
+batches are supported.
 
 Release the matching core S3 writer before the CLI reader. Local MinIO integration
 was verified; AWS/R2 hosted validation requires dedicated test credentials and

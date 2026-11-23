@@ -1,6 +1,14 @@
 import { describe, expect, it } from "vitest";
 import { parseStudioSourceArgs } from "./studio-source.js";
 describe("Studio S3 arguments", () => {
+  it("opens S3 setup without a project", () => {
+    const result = parseStudioSourceArgs(["s3"], "/tmp");
+    expect(result.configureS3).toBe(true);
+    expect(result.hasProject).toBe(false);
+    expect(result.env).toEqual({});
+    expect(parseStudioSourceArgs(["./s3"], "/tmp").hasProject).toBe(true);
+  });
+
   it("opens a bucket link without treating it as a filesystem path", () => {
     const result = parseStudioSourceArgs(
       [

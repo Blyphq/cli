@@ -9,14 +9,22 @@ export function useS3Dataset(
 ) {
   const trpc = useTRPC(),
     client = useTRPCClient();
-  const [datasetId, setDatasetId] = useState<string>();
+  const [loaded, setLoaded] = useState<{
+    id: string;
+    sourceId: string;
+    projectPath: string;
+  }>();
+  const datasetId =
+    loaded?.sourceId === source?.id && loaded?.projectPath === projectPath
+      ? loaded.id
+      : undefined;
   const [error, setError] = useState<string>();
   const [pending, setPending] = useState(false);
   const generation = useRef(0),
     active = useRef<string | undefined>(undefined);
   useEffect(() => {
     generation.current++;
-    setDatasetId(undefined);
+    setLoaded(undefined);
     setError(undefined);
     setPending(false);
     const prior = active.current;
@@ -63,7 +71,7 @@ export function useS3Dataset(
         }
         const prior = active.current;
         active.current = result.id;
-        setDatasetId(result.id);
+        setLoaded({ id: result.id, sourceId: source.id, projectPath });
         if (prior)
           void client.studio.closeS3Dataset
             .mutate({ datasetId: prior })
@@ -79,7 +87,7 @@ export function useS3Dataset(
         if (token === generation.current) setPending(false);
       }
     },
-    [source, client],
+    [source, client, projectPath],
   );
   const action = useCallback(
     async (kind: "extend" | "refresh" | "cancel") => {

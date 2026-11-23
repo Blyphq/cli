@@ -7,9 +7,14 @@ export function parseStudioSourceArgs(
 ): {
   targetProjectPath: string;
   hasProject: boolean;
+  configureS3?: boolean;
   source?: string;
   env: Record<string, string>;
 } {
+  if (argv.length === 1 && argv[0] === "s3") {
+    return { targetProjectPath: cwd, hasProject: false, configureS3: true, env: {} };
+  }
+
   const values: Record<string, string> = {};
   let target: string | undefined;
   for (let i = 0; i < argv.length; i++) {

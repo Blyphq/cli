@@ -12,6 +12,8 @@ import {
   parseS3ObjectKey,
   s3HourPrefix,
   normalizeS3Prefix,
+  S3_MAX_RANGE_DAYS,
+  S3_MAX_RANGE_MS,
   type S3Connection,
   type S3ReadSettings,
 } from "./s3-format";
@@ -347,10 +349,10 @@ export function openS3Dataset(input: {
     !Number.isFinite(to) ||
     from < 0 ||
     from > to ||
-    to - from > 7 * 86_400_000 ||
+    to - from > S3_MAX_RANGE_MS ||
     to > Date.now() + 300_000
   )
-    throw new Error("Select a valid time range of at most seven days.");
+    throw new Error(`Select a valid time range of at most ${S3_MAX_RANGE_DAYS} days.`);
   for (const [id, entry] of datasets)
     if (!entry.work && entry.touchedAt < Date.now() - 1_800_000) {
       entry.controller.abort();
@@ -553,7 +555,9 @@ function describeError(error: unknown): string {
     name === "InvalidAccessKeyId" ||
     name === "SignatureDoesNotMatch"
   )
-    return "S3 credentials are missing, expired, or invalid. Update the Studio server credentials.";
+    return "S3 credentials are missing, expired, or invalid. Check your bucket settings or AWS profile.";
+  if (error instanceof Error && error.message === "Region is missing")
+    return "Set the bucket region in Studio or configure a region in your AWS profile.";
   if (status === 403 || name === "AccessDenied")
     return "S3 permission denied. Studio needs ListBucket and GetObject access to this prefix.";
   if (status === 404)

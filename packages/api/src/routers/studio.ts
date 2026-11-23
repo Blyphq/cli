@@ -1,9 +1,19 @@
-import { openS3Dataset, extendS3Dataset, refreshS3Dataset, closeS3Dataset, cancelS3Dataset, s3DatasetStatus } from "../studio/s3";
+import {
+  cancelS3Dataset,
+  closeS3Dataset,
+  extendS3Dataset,
+  openS3Dataset,
+  parseS3Uri,
+  refreshS3Dataset,
+  registerS3Source,
+  s3DatasetStatus,
+} from "../studio/s3";
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 
 import { publicProcedure, router } from "../index";
 import { StudioAssistantDisabledError } from "../studio/assistant-provider";
+import { s3ConnectionInput, s3SessionCookie } from "../studio/s3-session-cookie";
 import {
   describeStudioSelection,
   generateStudioChatTitle,
@@ -158,7 +168,55 @@ const assistantInput = z.object({
   selectedPaymentTraceId: z.string().optional(),
 });
 
+const localStudioProcedure = publicProcedure.use(({ ctx, next }) => {
+  if (!ctx.localStudioRequest) {
+    throw new TRPCError({
+      code: "FORBIDDEN",
+      message: "Open Studio on localhost to configure an S3 bucket.",
+    });
+  }
+  ctx.localStudioRequest.resHeaders.set("cache-control", "no-store");
+  return next({ ctx: { localStudioRequest: ctx.localStudioRequest } });
+});
+
 export const studioRouter = router({
+  configureS3Source: localStudioProcedure
+    .input(s3ConnectionInput.extend({ storeInCookie: z.boolean().default(false) }))
+    .mutation(({ ctx, input: { storeInCookie, ...settings } }) => {
+      const { url, req, resHeaders } = ctx.localStudioRequest;
+      const cookie = s3SessionCookie(url);
+      try {
+        const { uri, ...connection } = settings;
+        const saved = storeInCookie ? cookie.seal(settings) : cookie.read(req) ? cookie.clear : null;
+        const source = registerS3Source({ ...parseS3Uri(uri), ...connection });
+        if (saved) resHeaders.append("set-cookie", saved);
+        return { ...source, forcePathStyle: connection.forcePathStyle ?? false, storeInCookie };
+      } catch (error) {
+        const message = error instanceof URIError
+          ? "Invalid S3 URL encoding."
+          : error instanceof Error
+            ? error.message
+            : "Invalid S3 connection settings.";
+        throw new TRPCError({
+          code: "BAD_REQUEST",
+          message,
+        });
+      }
+    }),
+  restoreS3Source: localStudioProcedure.mutation(({ ctx }) => {
+    const { url, req, resHeaders } = ctx.localStudioRequest;
+    const cookie = s3SessionCookie(url);
+    const saved = cookie.read(req);
+    if (!saved) return null;
+    const settings = cookie.open(saved);
+    if (!settings) {
+      resHeaders.append("set-cookie", cookie.clear);
+      return null;
+    }
+    const { uri, ...connection } = settings;
+    const source = registerS3Source({ ...parseS3Uri(uri), ...connection });
+    return { ...source, forcePathStyle: connection.forcePathStyle ?? false, storeInCookie: true };
+  }),
   openS3Dataset: publicProcedure.input(z.object({sourceId:z.string(),from:z.string(),to:z.string(),follow:z.boolean().optional()})).mutation(({input})=>openS3Dataset(input)),
   extendS3Dataset: publicProcedure.input(z.object({datasetId:z.string()})).mutation(({input})=>extendS3Dataset(input.datasetId)),
   refreshS3Dataset: publicProcedure.input(z.object({datasetId:z.string()})).mutation(({input})=>refreshS3Dataset(input.datasetId)),

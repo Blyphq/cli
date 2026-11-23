@@ -219,6 +219,22 @@ describe("bounded S3 Studio datasets", () => {
     expect(f.calls.list).toEqual(["app/v1/2026/10/21/12/"]);
   });
 
+  it("loads log records across a range longer than seven days", async () => {
+    const from = "2026-10-13T12:00:00Z";
+    const f = fixture(
+      [batch(["older"], Date.parse(from)), batch(["newer"])],
+      { listAttempts: 200 },
+    );
+    const { id } = openS3Dataset({ sourceId: f.source.id, from, to: range.to });
+    ids.push(id);
+
+    const status = await waitForS3Dataset(id);
+    expect(status.complete).toBe(true);
+    expect(status.scannedHours).toBe(193);
+    expect(getS3DatasetRecords(id).records.map((record) => record.message))
+      .toEqual(["newer", "older"]);
+  });
+
   it("resumes inside an object without duplicate records or another GET", async () => {
     const f = fixture([batch(["a", "b", "c"])], { records: 1, maxGrants: 3 });
     const id = f.open();
@@ -337,5 +353,91 @@ describe("bounded S3 Studio datasets", () => {
       if (previous === undefined) delete process.env.BLYPQ_STUDIO_S3_SOURCE;
       else process.env.BLYPQ_STUDIO_S3_SOURCE = previous;
     }
+  });
+
+  it("registers a browser-configured bucket and returns only its public summary", async () => {
+    const caller = appRouter.createCaller(
+      await createContext({
+        req: new Request("http://localhost:3003/api/trpc/studio.configureS3Source", {
+          method: "POST",
+          headers: { host: "localhost:3003", origin: "http://localhost:3003" },
+        }),
+      }),
+    );
+    const connection = {
+      uri: "s3://browser-logs/app",
+      region: "auto",
+      endpoint: "http://127.0.0.1:1",
+      forcePathStyle: true,
+      credentials: { accessKeyId: "test-key-id", secretAccessKey: "test-secret" },
+    };
+    const source = await caller.studio.configureS3Source(connection);
+    const meta = await caller.studio.meta({
+      projectPath: "/no-such-blyp-project",
+      sourceId: source.id,
+    });
+    expect(source).toMatchObject(meta.logs.s3!);
+    expect(meta.logs.mode).toBe("s3");
+    expect(source.hasProject).toBe(false);
+    expect(JSON.stringify(meta)).not.toMatch(/test-key-id|test-secret/);
+    await expect(caller.studio.configureS3Source({
+      ...connection,
+      endpoint: "https://user:password@example.com",
+    })).rejects.toMatchObject({ code: "BAD_REQUEST", message: "Invalid S3 API endpoint." });
+  });
+
+  it("rejects S3 setup requests from a different browser origin", async () => {
+    const caller = appRouter.createCaller(
+      await createContext({
+        req: new Request("http://localhost:3003/api/trpc/studio.configureS3Source", {
+          method: "POST",
+          headers: { host: "localhost:3003", origin: "https://example.com" },
+        }),
+      }),
+    );
+    await expect(caller.studio.configureS3Source({ uri: "s3://browser-logs" }))
+      .rejects.toMatchObject({ code: "FORBIDDEN" });
+    await expect(caller.studio.restoreS3Source())
+      .rejects.toMatchObject({ code: "FORBIDDEN" });
+  });
+
+  it("restores opted-in settings from an authenticated cookie and clears it on opt-out", async () => {
+    const origin = "http://localhost:3003";
+    const connect = async (cookie?: string) => {
+      const resHeaders = new Headers();
+      const headers = new Headers({ host: "localhost:3003", origin });
+      if (cookie) headers.set("cookie", cookie);
+      const caller = appRouter.createCaller(await createContext({
+        req: new Request(origin + "/api/trpc", { method: "POST", headers }),
+        resHeaders,
+      }));
+      return { caller, resHeaders };
+    };
+    const settings = {
+      uri: "s3://cookie-logs/app",
+      region: "auto",
+      endpoint: "https://s3.example.com",
+      forcePathStyle: true,
+      credentials: { accessKeyId: "test-key-id", secretAccessKey: "test-secret" },
+    };
+    const fresh = await connect();
+    await fresh.caller.studio.configureS3Source(settings);
+    expect(fresh.resHeaders.has("set-cookie")).toBe(false);
+    const source = await fresh.caller.studio.configureS3Source({ ...settings, storeInCookie: true });
+    const header = fresh.resHeaders.get("set-cookie")!;
+    expect(header).toContain("HttpOnly; SameSite=Strict");
+    expect(header).not.toMatch(/test-key-id|test-secret|cookie-logs/);
+    const cookie = header.split(";")[0]!;
+    const restored = await connect(cookie);
+    expect(await restored.caller.studio.restoreS3Source()).toEqual(source);
+
+    const [name, value] = cookie.split("=");
+    const tampered = await connect(`${name}=${value!.startsWith("A") ? "B" : "A"}${value!.slice(1)}`);
+    expect(await tampered.caller.studio.restoreS3Source()).toBeNull();
+    expect(tampered.resHeaders.get("set-cookie")).toContain("Max-Age=0");
+
+    const optedOut = await restored.caller.studio.configureS3Source(settings);
+    expect(optedOut.storeInCookie).toBe(false);
+    expect(restored.resHeaders.get("set-cookie")).toContain("Max-Age=0");
   });
 });
