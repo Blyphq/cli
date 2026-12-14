@@ -195,6 +195,16 @@ Runtime config belongs in:
 
 These commands enforce the published Blyp schema contract, including the required `trace_id` column and the required indexes. They do not do runtime table auto-creation. They only create and apply migrations through the project’s Prisma or Drizzle tooling.
 
+## Blyp Cloud
+
+### `blyp cloud init [project-key]`
+
+Run this in the application root after installing `@blyp/core`. Pass the project key from Blyp Cloud Settings or set `BLYP_PROJECT_KEY`. The command creates `blyp.config.json` with the Cloud destination and project key. It preserves existing configs and prints the settings to merge.
+
+### `blyp cloud test`
+
+Set `BLYP_CLOUD_API_KEY` in your shell using an [account API key](https://cloud.blyp.dev/account/api-keys). The command sends one real log to the configured project using the installed SDK. It exits unsuccessfully if Cloud does not acknowledge the event. Check the API key for HTTP 401, project membership for 403, project key for 404, and region for 409.
+
 ## Publishing
 
 The CLI package is published as `@blyp/cli`.

@@ -88,6 +88,12 @@ jobs:
       - name: Smoke test packaged Studio
         run: bun run --cwd packages/cli smoke:packaged-studio
 
+      - name: Use Node 24 for npm trusted publishing
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          registry-url: "https://registry.npmjs.org"
+
       - name: Publish @blyp/cli
         working-directory: packages/cli
         run: npm publish --access public --provenance
