@@ -255,12 +255,12 @@ Set `BLYP_CLOUD_API_KEY` in your shell using an [account API key](https://cloud.
 
 The CLI package is published as `@blyp/cli`.
 
-This repo includes a GitHub Actions workflow at [`.github/workflows/publish-cli.yml`](/home/doughnut/Documents/Github/opensource/blyp-cli/.github/workflows/publish-cli.yml) that publishes the CLI to npm when you push a tag like `v0.1.0` or trigger the workflow manually.
+This repo includes a GitHub Actions workflow at [`.github/workflows/publish-cli.yml`](./.github/workflows/publish-cli.yml) that publishes the CLI to npm when you push a tag like `v0.1.0` or trigger the workflow manually.
 
 Setup:
 
-- Add an npm access token to the repository secrets as `NPM_TOKEN`
-- Bump [`packages/cli/package.json`](/home/doughnut/Documents/Github/opensource/blyp-cli/packages/cli/package.json) to the version you want to release
+- Configure the npm trusted publisher for `Blyphq/cli` and `publish-cli.yml` with publish access
+- Bump [`packages/cli/package.json`](./packages/cli/package.json) to the version you want to release
 - Push a matching git tag, for example `v0.1.0`
 
 The workflow will:
@@ -269,7 +269,7 @@ The workflow will:
 - run CLI typechecks
 - run CLI tests
 - build the CLI package
-- publish `@blyp/cli` to npm with public access
+- publish `@blyp/cli` to npm with public access and provenance
 
 ## Project Structure
 
