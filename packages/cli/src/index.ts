@@ -29,23 +29,39 @@ async function main(argv: readonly string[]): Promise<boolean> {
 }
 
 async function run(): Promise<void> {
-  showIntro();
+  const json =
+    ["cloud", "setup", "doctor"].includes(process.argv[2] ?? "") &&
+    process.argv.includes("--json");
+  if (!json) showIntro();
 
   try {
     const success = await main(process.argv.slice(2));
 
-    if (!success || (process.exitCode !== undefined && process.exitCode !== 0)) {
+    if (
+      !success ||
+      (process.exitCode !== undefined && process.exitCode !== 0)
+    ) {
       return;
     }
 
-    showOutro("Done");
+    if (!json) showOutro("Done");
   } catch (error: unknown) {
+    if (json) {
+      console.log(
+        JSON.stringify({
+          error: error instanceof Error ? error.message : "Unknown CLI error",
+        }),
+      );
+      process.exitCode = error instanceof CliError ? error.exitCode : 1;
+      return;
+    }
     if (error instanceof CliError) {
       showError(error.message);
       process.exit(error.exitCode);
     }
 
-    const message = error instanceof Error ? error.message : "Unknown CLI error";
+    const message =
+      error instanceof Error ? error.message : "Unknown CLI error";
     showError(message);
     process.exit(1);
   }

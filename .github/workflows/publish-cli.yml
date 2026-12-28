@@ -27,7 +27,6 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: "22.22.0"
-          registry-url: "https://registry.npmjs.org"
 
       - name: Print tool versions
         run: |
@@ -92,10 +91,10 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: "24"
-          registry-url: "https://registry.npmjs.org"
+
+      - name: Install the OIDC-capable npm release client
+        run: npm install --global npm@12.2.3
 
       - name: Publish @blyp/cli
         working-directory: packages/cli
-        run: npm publish --access public --provenance
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: npm publish --access public --tag latest --provenance
