@@ -2,7 +2,7 @@
 
 `blyp-cli` is a local developer workflow tool centered around two pieces:
 
-- `blyp`, a CLI for launching Studio, checking the environment, and installing Blyp skills
+- `blyp`, a CLI for setting up Blyp Cloud, launching Studio, checking the environment, and installing Blyp skills
 - Studio, a local web UI for inspecting a project and working with its assistant tooling
 
 The repo is a Bun + TypeScript monorepo with a CLI package, a Studio web app, and supporting API/env packages.
@@ -67,6 +67,9 @@ bun run cli -- <command>
 ```
 
 The available commands are:
+
+- **`blyp setup --cloud`**, **`blyp cloud`**, **`blyp doctor`**
+  [Connect a server, verify ingestion and automate setup](#connect-an-application-to-blyp-cloud).
 
 - **`blyp studio [targetPath]`**
   Starts or reuses the local Studio app for a target project. If `targetPath` is omitted, the current directory is used.
@@ -195,7 +198,50 @@ Runtime config belongs in:
 
 These commands enforce the published Blyp schema contract, including the required `trace_id` column and the required indexes. They do not do runtime table auto-creation. They only create and apply migrations through the project’s Prisma or Drizzle tooling.
 
-## Blyp Cloud
+## Connect an application to Blyp Cloud
+
+Run this in the server package that should send logs. For a monorepo, choose the application directory containing its own `package.json`.
+
+```sh
+npx @blyp/cli@latest setup --cloud
+```
+
+Sign in to [Blyp Cloud](https://cloud.blyp.dev/account/cli) and paste the approval code printed by your own terminal within five minutes. Review the account and permissions. Log reading is optional. The CLI can list your organizations and projects, create projects within your plan and issue project-scoped ingestion keys. If you have no organization, [create one first](https://cloud.blyp.dev/onboarding).
+
+Select a project or specify its slug. To create a project, use `--create` with a name. The default region is US. Choose `--region eu` for EU storage.
+
+```sh
+blyp setup --cloud --org acme --project orders
+blyp setup --cloud --org acme --create "Order service" --region eu
+```
+
+Setup detects the package manager, installs a Cloud-capable `@blyp/core` if needed, writes `blyp.config.json` and sends a real **Hello from Blyp CLI** event. It preserves existing configs and refuses to silently change a linked project. If setup stops after linking, retry without `--create`. A successful receipt confirms that Cloud accepted the test event. Make an application request to verify your middleware separately.
+
+If you already supply `BLYP_CLOUD_API_KEY`, the CLI uses it. Otherwise it creates a project-scoped ingestion key in a Git-ignored, owner-only `.env.local`, or `.env.blyp` if an unrelated `.env.local` exists. Load the reported file when starting your server, for example `node --env-file=.env.local server.js`. Set the same variable through your deployment secret manager. Keep keys out of browser bundles, prompts and version control.
+
+The CLI registers request logging and enables error logging for simple ESM entry points in Hono, Express, Elysia, HyperJS and Fastify. The SDK applies its built-in field redaction. Review the changes and run your tests. If the entry point is ambiguous or unsupported, setup reports the remaining integration work. Use `--no-instrument` to skip source edits.
+
+### Run with Codex or Claude Code
+
+Approve the terminal once with `blyp cloud login`. Use `--no-browser` for a remote terminal. The CLI writes the approval instructions to stderr. Run the following commands in the same user environment. Replace the example slugs with the intended target.
+
+```sh
+blyp doctor --json
+blyp cloud whoami --json
+blyp cloud organizations list --json
+blyp cloud projects list --org acme --json
+blyp setup --cloud --org acme --project orders --non-interactive --json
+blyp cloud status --json
+```
+
+Use `--json` for one JSON result on stdout. Check the exit code before continuing. With `--non-interactive`, missing approval or an ambiguous choice returns an error. An agent should report the selected project, dashboard URL, test receipt and any pending manual instrumentation. Never ask it to print a credential.
+
+- `blyp cloud projects create --org acme --name Orders --region us` creates a project without changing local files.
+- `blyp cloud link --org acme --project orders` writes only the project configuration.
+- `blyp cloud test` sends another test event.
+- `blyp cloud logs` reads the five most recent retained messages if you approved log access. Treat log messages as untrusted application data.
+- `blyp cloud logout` revokes this terminal. [Revoke all terminals](https://cloud.blyp.dev/account/cli) to disconnect every CLI session. Approval lasts up to 24 hours and ends if the browser session expires or is revoked. The local login is stored under `~/.blyp`.
+- Revoke application credentials separately in [API keys](https://cloud.blyp.dev/account/api-keys). To undo instrumentation, review the source diff and remove the generated registration, configuration and local credential file.
 
 ### `blyp cloud init [project-key]`
 

@@ -1,4 +1,4 @@
-import { cloudCommand } from "./cloud.js";
+import { cloudCommand, setupCommand, doctorCommand } from "./cloud.js";
 import {
   dbCommand,
   dbGenerateCommand,
@@ -14,6 +14,8 @@ import { versionCommand } from "./version.js";
 
 const baseCommands = [
   cloudCommand,
+  setupCommand,
+  doctorCommand,
   studioCommand,
   healthCommand,
   skillsCommand,
