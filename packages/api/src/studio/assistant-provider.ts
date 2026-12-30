@@ -3,7 +3,7 @@ import { createOpenAI } from "@ai-sdk/openai";
 import { generateText, type LanguageModel } from "ai";
 import { createOpenRouter } from "@openrouter/ai-sdk-provider";
 
-import { STUDIO_AI_PROVIDERS } from "./models";
+import { isStudioAiProvider, STUDIO_AI_PROVIDERS } from "./models";
 import type { StudioAiProvider, StudioAiSummary, StudioAssistantStatus } from "./types";
 
 type TestGenerateTextFn = (input: {
@@ -27,51 +27,34 @@ export function getAssistantStatus(ai: StudioAiSummary): StudioAssistantStatus {
     ...new Set([...STUDIO_AI_PROVIDERS[ai.provider].models, ...(ai.model ? [ai.model] : [])]),
   ];
 
-  if (!ai.apiKeyConfigured) {
-    return {
-      enabled: false,
-      provider: ai.provider,
-      model: ai.model,
-      availableModels,
-      apiKeySource: ai.apiKeySource,
-      modelSource: ai.modelSource,
-      reason: "missing_api_key",
-      projectContext: {
-        claudeMdPresent: false,
-        claudeMdPath: null,
-      },
-    };
-  }
-
-  if (!ai.model) {
-    return {
-      enabled: false,
-      provider: ai.provider,
-      model: null,
-      availableModels,
-      apiKeySource: ai.apiKeySource,
-      modelSource: ai.modelSource,
-      reason: "missing_model",
-      projectContext: {
-        claudeMdPresent: false,
-        claudeMdPath: null,
-      },
-    };
-  }
+  const reason = getDisabledReason(ai);
 
   return {
-    enabled: true,
+    enabled: reason === null,
     provider: ai.provider,
+    requestedProvider: ai.requestedProvider,
     model: ai.model,
     availableModels,
     apiKeySource: ai.apiKeySource,
     modelSource: ai.modelSource,
-    reason: null,
+    reason,
     projectContext: {
       claudeMdPresent: false,
       claudeMdPath: null,
     },
   };
+}
+
+function getDisabledReason(ai: StudioAiSummary): StudioAssistantStatus["reason"] {
+  if (ai.requestedProvider !== null && !isStudioAiProvider(ai.requestedProvider)) {
+    return "invalid_provider";
+  }
+
+  if (!ai.apiKeyConfigured) {
+    return "missing_api_key";
+  }
+
+  return ai.model ? null : "missing_model";
 }
 
 export function createAssistantModel(input: {

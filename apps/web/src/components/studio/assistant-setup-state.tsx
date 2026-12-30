@@ -1,3 +1,4 @@
+import { STUDIO_AI_PROVIDERS } from "@blyp-cli/api/studio/models";
 import { Sparkles } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
@@ -29,11 +30,7 @@ export function AssistantSetupState({ status }: AssistantSetupStateProps) {
         }
       />
       <CardContent className="space-y-2 text-xs text-muted-foreground">
-        <p>
-          Studio AI needs an <code>OPENAI_API_KEY</code>, <code>ANTHROPIC_API_KEY</code>, or{" "}
-          <code>OPENROUTER_API_KEY</code>. OpenRouter also needs a selected model. The CLI
-          onboarding can write these into the target project for you.
-        </p>
+        <SetupInstructions status={status} />
         {!status.projectContext.claudeMdPresent ? (
           <p>
             Add a <code>CLAUDE.md</code> for better project context with{" "}
@@ -43,5 +40,33 @@ export function AssistantSetupState({ status }: AssistantSetupStateProps) {
         <p>Studio log browsing and filtering will continue to work without AI.</p>
       </CardContent>
     </Card>
+  );
+}
+
+function SetupInstructions({ status }: AssistantSetupStateProps) {
+  if (status.reason === "invalid_provider") {
+    return (
+      <p>
+        <code>BLYP_STUDIO_AI_PROVIDER</code> is set to <code>{status.requestedProvider}</code>.
+        Change it to <code>openrouter</code>, <code>openai</code>, or <code>anthropic</code>.
+      </p>
+    );
+  }
+
+  if (status.reason === "missing_api_key" && status.requestedProvider) {
+    return (
+      <p>
+        Studio AI needs an <code>{STUDIO_AI_PROVIDERS[status.provider].apiKeyEnv}</code>. To use
+        another provider, change <code>BLYP_STUDIO_AI_PROVIDER</code>.
+      </p>
+    );
+  }
+
+  return (
+    <p>
+      Studio AI needs an <code>OPENAI_API_KEY</code>, <code>ANTHROPIC_API_KEY</code>, or{" "}
+      <code>OPENROUTER_API_KEY</code>. OpenRouter also needs a selected model. The CLI onboarding
+      can write these into the target project for you.
+    </p>
   );
 }

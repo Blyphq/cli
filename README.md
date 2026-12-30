@@ -40,7 +40,7 @@ The Studio assistant works with a key from any of these providers. Set it in you
 | OpenAI | `OPENAI_API_KEY` | `OPENAI_MODEL` | `gpt-6.2-sol` |
 | Anthropic | `ANTHROPIC_API_KEY` | `ANTHROPIC_MODEL` | `claude-sonnet-5-6` |
 
-Studio uses OpenRouter when its key is set. If only the OpenAI and Anthropic keys are set, the CLI asks which one to use and saves the answer to the project's `.env` as `BLYP_STUDIO_AI_PROVIDER`. Set that variable to `openrouter`, `openai`, or `anthropic` to choose a provider yourself.
+To choose a provider yourself, set `BLYP_STUDIO_AI_PROVIDER` to `openrouter`, `openai`, or `anthropic`. If it isn't set, Studio uses OpenRouter when its key is set. If only the OpenAI and Anthropic keys are set, the CLI asks which one to use and saves the answer to the project's `.env` as `BLYP_STUDIO_AI_PROVIDER`.
 
 `ai.apiKey` and `ai.model` in `blyp.config.*` apply to OpenRouter only.
 

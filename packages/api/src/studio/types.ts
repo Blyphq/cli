@@ -78,6 +78,8 @@ export type StudioAiProvider = "openrouter" | "openai" | "anthropic";
 
 export interface StudioAiSummary {
   provider: StudioAiProvider;
+  /** `BLYP_STUDIO_AI_PROVIDER` as written, or null when it is not set. */
+  requestedProvider: string | null;
   apiKeyConfigured: boolean;
   apiKeySource: "process-env" | "project-env" | "config" | "missing";
   model: string | null;
@@ -1163,11 +1165,12 @@ export interface StudioAssistantReference {
 export interface StudioAssistantStatus {
   enabled: boolean;
   provider: StudioAiProvider;
+  requestedProvider: StudioAiSummary["requestedProvider"];
   model: string | null;
   availableModels: string[];
   apiKeySource: StudioAiSummary["apiKeySource"];
   modelSource: StudioAiSummary["modelSource"];
-  reason: "missing_api_key" | "missing_model" | null;
+  reason: "invalid_provider" | "missing_api_key" | "missing_model" | null;
   projectContext: {
     claudeMdPresent: boolean;
     claudeMdPath: string | null;

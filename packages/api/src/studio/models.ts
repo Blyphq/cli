@@ -41,3 +41,7 @@ export const STUDIO_AI_PROVIDERS: Record<StudioAiProvider, StudioAiProviderInfo>
     titleModel: "claude-haiku-5-5",
   },
 };
+
+export function isStudioAiProvider(value: string): value is StudioAiProvider {
+  return Object.hasOwn(STUDIO_AI_PROVIDERS, value);
+}

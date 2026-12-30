@@ -5,7 +5,7 @@ import path from "node:path";
 
 import { createJiti } from "jiti";
 
-import { STUDIO_AI_PROVIDERS } from "./models";
+import { isStudioAiProvider, STUDIO_AI_PROVIDERS } from "./models";
 import type {
   StudioAiProvider,
   StudioAiSummary,
@@ -28,6 +28,10 @@ import type {
 // tRPC queries on page load share the same loaded module (and the same ORM
 // runtime objects like PrismaClient) instead of each spawning a fresh one.
 const jitiConfigCache = new Map<string, { mtime: number; result: unknown }>();
+
+// Values that loadConfigFile copied from a project's .env into process.env. They
+// stay there after the project is closed, so other projects must not read them.
+const injectedEnv = new Map<string, string>();
 
 const CONFIG_FILE_NAMES = [
   "blyp.config.ts",
@@ -274,6 +278,7 @@ function loadConfigFile(match: StudioConfigFileMatch, projectPath: string): unkn
   for (const [key, value] of Object.entries(projectEnv)) {
     if (process.env[key] === undefined) {
       process.env[key] = value;
+      injectedEnv.set(key, value);
     }
   }
 
@@ -698,16 +703,23 @@ function mergeAiConfig(
   input: StudioConfigInput["ai"],
   projectPath: string,
 ): StudioAiSummary {
-  const { provider, apiKey, model } = resolveAiSettings(input, projectPath);
+  const { provider, requestedProvider, apiKey, model } = resolveAiSettings(input, projectPath);
 
   return {
     provider,
+    requestedProvider,
     apiKeyConfigured: apiKey !== null,
     apiKeySource: apiKey?.source ?? "missing",
     model: model?.value ?? null,
     modelSource: model?.source ?? "missing",
     enabled: apiKey !== null && model !== null,
   };
+}
+
+function readShellEnv(name: string): string | undefined {
+  const value = process.env[name];
+
+  return value === injectedEnv.get(name) ? undefined : value;
 }
 
 function resolveAiSettings(input: StudioConfigInput["ai"], projectPath: string) {
@@ -718,30 +730,35 @@ function resolveAiSettings(input: StudioConfigInput["ai"], projectPath: string) 
     const { apiKeyEnv } = STUDIO_AI_PROVIDERS[provider];
 
     return firstConfigured({
-      "process-env": process.env[apiKeyEnv],
+      "process-env": readShellEnv(apiKeyEnv),
       "project-env": projectEnv[apiKeyEnv],
       config: configFor(provider)?.apiKey,
     });
   };
 
+  const requestedProvider =
+    firstNonEmptyString(
+      projectEnv.BLYP_STUDIO_AI_PROVIDER,
+      readShellEnv("BLYP_STUDIO_AI_PROVIDER"),
+    ) ?? null;
+
+  if (requestedProvider !== null && !isStudioAiProvider(requestedProvider)) {
+    return { provider: "openrouter" as const, requestedProvider, apiKey: null, model: null };
+  }
+
   const providers = Object.keys(STUDIO_AI_PROVIDERS) as StudioAiProvider[];
-  const chosen = firstNonEmptyString(
-    projectEnv.BLYP_STUDIO_AI_PROVIDER,
-    process.env.BLYP_STUDIO_AI_PROVIDER,
-  );
   const provider =
-    providers.find((candidate) => candidate === chosen) ??
-    providers.find((candidate) => findApiKey(candidate)) ??
-    "openrouter";
+    requestedProvider ?? providers.find((candidate) => findApiKey(candidate)) ?? "openrouter";
   const { modelEnv, defaultModel } = STUDIO_AI_PROVIDERS[provider];
 
   return {
     provider,
+    requestedProvider,
     apiKey: findApiKey(provider),
     model: firstConfigured({
       config: configFor(provider)?.model,
       "project-env": projectEnv[modelEnv],
-      "process-env": process.env[modelEnv],
+      "process-env": readShellEnv(modelEnv),
       default: defaultModel ?? undefined,
     }),
   };

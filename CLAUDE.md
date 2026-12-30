@@ -63,7 +63,7 @@ AI assistants should suggest updates to this file when they notice relevant chan
 
 ## Studio AI providers
 
-`packages/api/src/studio/models.ts` lists each provider's environment variables, models, and defaults. `packages/cli/src/lib/studio-ai.ts` repeats the provider order and key names for the setup prompts, so change both together. Requests to OpenAI and Anthropic leave out `temperature`, because current Claude models reject it.
+`packages/api/src/studio/models.ts` lists each provider's environment variables, models, and defaults. `packages/cli/src/lib/studio-ai.ts` repeats the provider order and key names for the setup prompts, so change both together. Requests to OpenAI and Anthropic leave out `temperature`, because current Claude models reject it and OpenAI reasoning models can too.
 
 ## S3 Studio sources
 

@@ -509,6 +509,8 @@ export function getAssistantStatusLabel(status: StudioAssistantStatus): string {
   }
 
   switch (status.reason) {
+    case "invalid_provider":
+      return "Unknown AI provider";
     case "missing_api_key":
       return "Missing AI API key";
     case "missing_model":
@@ -516,6 +518,11 @@ export function getAssistantStatusLabel(status: StudioAssistantStatus): string {
     default:
       return "Unavailable";
   }
+}
+
+/** Null until a key or `BLYP_STUDIO_AI_PROVIDER` selects a provider. */
+export function getAiProviderLabel(ai: StudioConfig["resolved"]["ai"]): string | null {
+  return ai.requestedProvider ?? (ai.apiKeyConfigured ? ai.provider : null);
 }
 
 export function shouldShowProjectContextAdvisory(

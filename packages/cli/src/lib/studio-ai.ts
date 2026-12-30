@@ -70,12 +70,12 @@ export async function ensureStudioAiSetup(projectPath: string): Promise<void> {
     provider = await promptForProvider(available.length > 0 ? available : PROVIDER_NAMES);
 
     if (available.length > 0) {
-      await saveEnvValue(projectPath, PROVIDER_ENV, provider);
+      await upsertEnvValue(projectPath, PROVIDER_ENV, provider);
     }
   }
 
   if (!hasApiKey(provider)) {
-    await saveEnvValue(projectPath, PROVIDERS[provider].apiKeyEnv, await promptForApiKey(provider));
+    await upsertEnvValue(projectPath, PROVIDERS[provider].apiKeyEnv, await promptForApiKey(provider));
   }
 
   // OpenAI and Anthropic have a default model, so only OpenRouter needs one chosen here.
@@ -87,7 +87,7 @@ export async function ensureStudioAiSetup(projectPath: string): Promise<void> {
       process.env.OPENROUTER_MODEL,
     )
   ) {
-    await saveEnvValue(projectPath, "OPENROUTER_MODEL", await promptForOpenRouterModel());
+    await upsertEnvValue(projectPath, "OPENROUTER_MODEL", await promptForOpenRouterModel());
   }
 }
 
@@ -147,11 +147,6 @@ function requireAnswer<T>(answer: T | symbol): T {
   }
 
   return answer as T;
-}
-
-async function saveEnvValue(projectPath: string, key: string, value: string): Promise<void> {
-  await upsertEnvValue(projectPath, key, value);
-  process.env[key] = value;
 }
 
 function loadProjectConfig(projectPath: string): StudioCliConfig {
