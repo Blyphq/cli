@@ -19,12 +19,16 @@ export class StudioAssistantDisabledError extends Error {
 }
 
 export function getAssistantStatus(ai: StudioAiSummary): StudioAssistantStatus {
+  const availableModels = [
+    ...new Set([...STUDIO_AI_MODELS, ...(ai.model ? [ai.model] : [])]),
+  ];
+
   if (!ai.apiKeyConfigured) {
     return {
       enabled: false,
       provider: "openrouter",
       model: ai.model,
-      availableModels: [...STUDIO_AI_MODELS],
+      availableModels,
       apiKeySource: ai.apiKeySource,
       modelSource: ai.modelSource,
       reason: "missing_api_key",
@@ -40,7 +44,7 @@ export function getAssistantStatus(ai: StudioAiSummary): StudioAssistantStatus {
       enabled: false,
       provider: "openrouter",
       model: null,
-      availableModels: [...STUDIO_AI_MODELS],
+      availableModels,
       apiKeySource: ai.apiKeySource,
       modelSource: ai.modelSource,
       reason: "missing_model",
@@ -55,7 +59,7 @@ export function getAssistantStatus(ai: StudioAiSummary): StudioAssistantStatus {
     enabled: true,
     provider: "openrouter",
     model: ai.model,
-    availableModels: [...STUDIO_AI_MODELS],
+    availableModels,
     apiKeySource: ai.apiKeySource,
     modelSource: ai.modelSource,
     reason: null,

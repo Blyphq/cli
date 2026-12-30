@@ -1740,6 +1740,30 @@ describe("studio service", () => {
     expect(capturedPrompt).toContain("throw new Error('checkout failed');");
   });
 
+  it("offers the configured model when it is not a built-in model", async () => {
+    const projectDir = await createProject();
+
+    process.env.OPENROUTER_API_KEY = "test-key";
+    process.env.OPENROUTER_MODEL = "example/unlisted-model";
+
+    const status = await getStudioAssistantStatus(projectDir);
+
+    expect(status.model).toBe("example/unlisted-model");
+    expect(status.availableModels).toContain("example/unlisted-model");
+    expect(status.availableModels).toContain("openai/gpt-5.4");
+  });
+
+  it("lists a configured built-in model once", async () => {
+    const projectDir = await createProject();
+
+    process.env.OPENROUTER_API_KEY = "test-key";
+    process.env.OPENROUTER_MODEL = "openai/gpt-5.4";
+
+    const status = await getStudioAssistantStatus(projectDir);
+
+    expect(status.availableModels.filter((model) => model === "openai/gpt-5.4")).toHaveLength(1);
+  });
+
   it("returns source context for a record and keeps framework-only records unavailable", async () => {
     const projectDir = await createProject();
     const logDir = path.join(projectDir, "logs");
