@@ -272,6 +272,7 @@ describe("studio log discovery and queries", () => {
           message: "checkout started",
           type: "checkout_flow",
           path: "/checkout",
+          method: "POST",
           responseTime: 240,
           traceId: "trace-1",
         }),
@@ -281,6 +282,7 @@ describe("studio log discovery and queries", () => {
           message: "checkout slow",
           type: "checkout_flow",
           path: "/checkout",
+          method: "POST",
           responseTime: 612,
           traceId: "trace-2",
         }),
@@ -342,7 +344,7 @@ describe("studio log discovery and queries", () => {
     });
 
     expect(logs.records[0]?.message).toBe("GET → 200 /test/logs/info 7ms");
-    expect(logs.records[0]?.timestamp).toBe("2026-03-28T16:19:21.044Z");
+    expect(logs.records[0]?.timestamp).toBe("2026-03-29T21:12:41.044Z");
     expect(logs.records[0]?.http?.method).toBe("GET");
     expect(logs.records[0]?.http?.durationMs).toBe(7);
 
