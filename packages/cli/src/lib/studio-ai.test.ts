@@ -73,6 +73,15 @@ describe("studio AI setup", () => {
     expect(await readProjectEnv()).toBe("ANTHROPIC_API_KEY=new-key\n");
   });
 
+  it("keeps a saved key out of the environment that Studio inherits", async () => {
+    vi.mocked(select).mockResolvedValueOnce("anthropic");
+    vi.mocked(password).mockResolvedValueOnce("new-key");
+
+    await ensureStudioAiSetup(projectDir);
+
+    expect(process.env.ANTHROPIC_API_KEY).toBeUndefined();
+  });
+
   it("still asks for a model when OpenRouter is chosen", async () => {
     vi.mocked(select).mockResolvedValueOnce("openrouter").mockResolvedValueOnce("openai/gpt-5.4");
     vi.mocked(password).mockResolvedValueOnce("new-key");

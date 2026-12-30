@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   formatDuration,
+  getAiProviderLabel,
   getAssistantStatusLabel,
   shouldShowProjectContextAdvisory,
   type StudioAssistantStatus,
@@ -10,6 +11,7 @@ import {
 const configuredStatus: StudioAssistantStatus = {
   enabled: true,
   provider: "openrouter",
+  requestedProvider: null,
   model: "openai/gpt-5.4",
   availableModels: ["openai/gpt-5.4"],
   apiKeySource: "process-env",
@@ -38,6 +40,32 @@ describe("studio assistant status helpers", () => {
         reason: "missing_model",
       }),
     ).toBe("Missing AI model");
+
+    expect(
+      getAssistantStatusLabel({
+        ...configuredStatus,
+        enabled: false,
+        reason: "invalid_provider",
+      }),
+    ).toBe("Unknown AI provider");
+  });
+
+  it("names the AI provider only when a key or setting selects it", () => {
+    const ai = {
+      provider: "anthropic",
+      requestedProvider: null,
+      apiKeyConfigured: true,
+      apiKeySource: "project-env",
+      model: "claude-sonnet-5-6",
+      modelSource: "default",
+      enabled: true,
+    } as const;
+
+    expect(getAiProviderLabel(ai)).toBe("anthropic");
+    expect(
+      getAiProviderLabel({ ...ai, requestedProvider: "anthropic", apiKeyConfigured: false }),
+    ).toBe("anthropic");
+    expect(getAiProviderLabel({ ...ai, provider: "openrouter", apiKeyConfigured: false })).toBeNull();
   });
 
   it("shows the CLAUDE.md advisory only when AI is enabled and project context is missing", () => {

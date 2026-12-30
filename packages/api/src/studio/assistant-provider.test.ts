@@ -1,10 +1,12 @@
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { __setGenerateTextForTests, generateAssistantText } from "./assistant-provider";
+import { discoverStudioConfig, resolveStudioAiCredentials } from "./config";
+import { resolveStudioProject } from "./project";
 import { generateStudioChatTitle, getStudioAssistantStatus } from "./service";
 
 let projectDir: string;
@@ -35,6 +37,12 @@ afterEach(async () => {
 
 const writeProjectEnv = (...lines: string[]) =>
   writeFile(path.join(projectDir, ".env"), `${lines.join("\n")}\n`);
+
+async function resolveCredentials(directory: string) {
+  const project = await resolveStudioProject(directory);
+
+  return resolveStudioAiCredentials(await discoverStudioConfig(project), project.absolutePath);
+}
 
 describe("studio AI provider", () => {
   it.each([
@@ -133,6 +141,46 @@ describe("studio AI provider", () => {
       reason: "missing_api_key",
     });
   });
+
+  it("reports an unknown provider name instead of using another provider", async () => {
+    await writeProjectEnv("OPENAI_API_KEY=test-key", "BLYP_STUDIO_AI_PROVIDER=antropic");
+
+    expect(await getStudioAssistantStatus(projectDir)).toMatchObject({
+      enabled: false,
+      requestedProvider: "antropic",
+      reason: "invalid_provider",
+    });
+  });
+
+  it("prefers a shell key over the project's own key", async () => {
+    vi.stubEnv("OPENAI_API_KEY", "shell-key");
+    await writeProjectEnv("OPENAI_API_KEY=project-key");
+
+    expect(await resolveCredentials(projectDir)).toMatchObject({ apiKey: "shell-key" });
+  });
+
+  it.each(["OPENROUTER_API_KEY", "ANTHROPIC_API_KEY"])(
+    "does not use AI settings from a project opened earlier when this one has %s",
+    async (keyName) => {
+      const otherDir = path.join(projectDir, "other");
+      await mkdir(otherDir);
+      await writeFile(path.join(otherDir, "package.json"), JSON.stringify({ name: "other" }));
+      await writeFile(path.join(otherDir, "blyp.config.ts"), "export default {};\n");
+      await writeFile(
+        path.join(otherDir, ".env"),
+        "OPENROUTER_API_KEY=other-key\nOPENAI_API_KEY=other-key\nBLYP_STUDIO_AI_PROVIDER=openai\n",
+      );
+      await writeProjectEnv(`${keyName}=own-key`);
+      const before = await resolveCredentials(projectDir);
+
+      expect(await resolveCredentials(otherDir)).toMatchObject({
+        provider: "openai",
+        apiKey: "other-key",
+      });
+      expect(await resolveCredentials(projectDir)).toEqual(before);
+      expect(before.apiKey).toBe("own-key");
+    },
+  );
 
   it("writes chat titles with a model from the active provider", async () => {
     await writeProjectEnv("ANTHROPIC_API_KEY=test-key");
