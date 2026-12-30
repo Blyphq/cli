@@ -1,10 +1,14 @@
-import { generateText } from "ai";
+import { createAnthropic } from "@ai-sdk/anthropic";
+import { createOpenAI } from "@ai-sdk/openai";
+import { generateText, type LanguageModel } from "ai";
 import { createOpenRouter } from "@openrouter/ai-sdk-provider";
 
-import { STUDIO_AI_MODELS } from "./models";
-import type { StudioAiSummary, StudioAssistantStatus } from "./types";
+import { isStudioAiProvider, STUDIO_AI_PROVIDERS } from "./models";
+import type { StudioAiProvider, StudioAiSummary, StudioAssistantStatus } from "./types";
 
 type TestGenerateTextFn = (input: {
+  provider: StudioAiProvider;
+  model: string;
   system: string;
   prompt: string;
 }) => Promise<{ text: string }>;
@@ -20,49 +24,20 @@ export class StudioAssistantDisabledError extends Error {
 
 export function getAssistantStatus(ai: StudioAiSummary): StudioAssistantStatus {
   const availableModels = [
-    ...new Set([...STUDIO_AI_MODELS, ...(ai.model ? [ai.model] : [])]),
+    ...new Set([...STUDIO_AI_PROVIDERS[ai.provider].models, ...(ai.model ? [ai.model] : [])]),
   ];
 
-  if (!ai.apiKeyConfigured) {
-    return {
-      enabled: false,
-      provider: "openrouter",
-      model: ai.model,
-      availableModels,
-      apiKeySource: ai.apiKeySource,
-      modelSource: ai.modelSource,
-      reason: "missing_api_key",
-      projectContext: {
-        claudeMdPresent: false,
-        claudeMdPath: null,
-      },
-    };
-  }
-
-  if (!ai.model) {
-    return {
-      enabled: false,
-      provider: "openrouter",
-      model: null,
-      availableModels,
-      apiKeySource: ai.apiKeySource,
-      modelSource: ai.modelSource,
-      reason: "missing_model",
-      projectContext: {
-        claudeMdPresent: false,
-        claudeMdPath: null,
-      },
-    };
-  }
+  const reason = getDisabledReason(ai);
 
   return {
-    enabled: true,
-    provider: "openrouter",
+    enabled: reason === null,
+    provider: ai.provider,
+    requestedProvider: ai.requestedProvider,
     model: ai.model,
     availableModels,
     apiKeySource: ai.apiKeySource,
     modelSource: ai.modelSource,
-    reason: null,
+    reason,
     projectContext: {
       claudeMdPresent: false,
       claudeMdPath: null,
@@ -70,7 +45,45 @@ export function getAssistantStatus(ai: StudioAiSummary): StudioAssistantStatus {
   };
 }
 
+function getDisabledReason(ai: StudioAiSummary): StudioAssistantStatus["reason"] {
+  if (ai.requestedProvider !== null && !isStudioAiProvider(ai.requestedProvider)) {
+    return "invalid_provider";
+  }
+
+  if (!ai.apiKeyConfigured) {
+    return "missing_api_key";
+  }
+
+  return ai.model ? null : "missing_model";
+}
+
+export function createAssistantModel(input: {
+  provider: StudioAiProvider;
+  apiKey: string;
+  model: string;
+}): LanguageModel {
+  const { apiKey, model } = input;
+
+  switch (input.provider) {
+    case "openrouter":
+      return createOpenRouter({ apiKey })(model);
+    case "openai":
+      return createOpenAI({ apiKey })(model);
+    case "anthropic":
+      return createAnthropic({ apiKey })(model);
+  }
+}
+
+/** Current Claude models reject requests that set a temperature, and OpenAI reasoning models can too. */
+export function assistantTemperature(
+  provider: StudioAiProvider,
+  temperature: number,
+): number | undefined {
+  return provider === "openrouter" ? temperature : undefined;
+}
+
 export async function generateAssistantText(input: {
+  provider: StudioAiProvider;
   apiKey: string;
   model: string;
   system: string;
@@ -89,14 +102,11 @@ export async function generateAssistantText(input: {
     return result.text;
   }
 
-  const openrouter = createOpenRouter({
-    apiKey: input.apiKey,
-  });
   const result = await generateText({
-    model: openrouter(input.model),
+    model: createAssistantModel(input),
     system: input.system,
     prompt: input.prompt,
-    temperature: 0.2,
+    temperature: assistantTemperature(input.provider, 0.2),
   });
 
   return result.text;

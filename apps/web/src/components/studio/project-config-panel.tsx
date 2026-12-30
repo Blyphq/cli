@@ -5,7 +5,7 @@ import { Check, Copy, FileCode2, FolderX, TriangleAlert } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import type { StudioConfig, StudioMeta } from "@/lib/studio";
-import { formatRotation, getStatusClasses } from "@/lib/studio";
+import { formatRotation, getAiProviderLabel, getStatusClasses } from "@/lib/studio";
 
 import { EmptyState } from "./empty-state";
 import { MetaList } from "./meta-list";
@@ -32,6 +32,7 @@ export function ProjectConfigPanel({ meta, config }: ProjectConfigPanelProps) {
   const status = config?.status ?? "not-found";
   const destination = config?.resolved.destination ?? "file";
   const aiEnabled = Boolean(config?.resolved.ai.enabled);
+  const aiProvider = config ? getAiProviderLabel(config.resolved.ai) : null;
   const databaseStatus = config?.resolved.database.status;
 
   return (
@@ -106,6 +107,14 @@ export function ProjectConfigPanel({ meta, config }: ProjectConfigPanelProps) {
                   <TruncatedPath value={config.resolved.clientLogging.path} />
                 ) : (
                   <Muted>Disabled</Muted>
+                ),
+              },
+              {
+                label: "AI provider",
+                value: aiProvider ? (
+                  <MonoValue>{aiProvider}</MonoValue>
+                ) : (
+                  <Muted>Not configured</Muted>
                 ),
               },
               {
