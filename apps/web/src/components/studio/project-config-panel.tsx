@@ -109,6 +109,14 @@ export function ProjectConfigPanel({ meta, config }: ProjectConfigPanelProps) {
                 ),
               },
               {
+                label: "AI provider",
+                value: config?.resolved.ai.apiKeyConfigured ? (
+                  <MonoValue>{config.resolved.ai.provider}</MonoValue>
+                ) : (
+                  <Muted>Not configured</Muted>
+                ),
+              },
+              {
                 label: "AI model",
                 value: config?.resolved.ai.model ? (
                   <MonoValue>{config.resolved.ai.model}</MonoValue>

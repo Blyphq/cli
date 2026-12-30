@@ -5,7 +5,9 @@ import path from "node:path";
 
 import { createJiti } from "jiti";
 
+import { STUDIO_AI_PROVIDERS } from "./models";
 import type {
+  StudioAiProvider,
   StudioAiSummary,
   StudioClientLoggingSummary,
   StudioConfigDiscovery,
@@ -211,26 +213,14 @@ export async function discoverStudioConfig(
 }
 
 export function resolveStudioAiCredentials(config: StudioConfigDiscovery, projectPath: string): {
+  provider: StudioAiProvider;
   apiKey: string | null;
   model: string | null;
 } {
   const parsedConfig = isStudioConfigInput(config.parsedConfig) ? config.parsedConfig : {};
-  const projectEnv = readProjectEnv(projectPath);
+  const { provider, apiKey, model } = resolveAiSettings(parsedConfig.ai, projectPath);
 
-  return {
-    apiKey:
-      firstNonEmptyString(
-        process.env.OPENROUTER_API_KEY,
-        projectEnv.OPENROUTER_API_KEY,
-        parsedConfig.ai?.apiKey,
-      ) ?? null,
-    model:
-      firstNonEmptyString(
-        parsedConfig.ai?.model,
-        projectEnv.OPENROUTER_MODEL,
-        process.env.OPENROUTER_MODEL,
-      ) ?? null,
-  };
+  return { provider, apiKey: apiKey?.value ?? null, model: model?.value ?? null };
 }
 
 export function findConfigFiles(projectPath: string): StudioConfigFileMatch[] {
@@ -708,45 +698,68 @@ function mergeAiConfig(
   input: StudioConfigInput["ai"],
   projectPath: string,
 ): StudioAiSummary {
-  const projectEnv = readProjectEnv(projectPath);
-  const configuredApiKey = firstNonEmptyString(
-    process.env.OPENROUTER_API_KEY,
-    projectEnv.OPENROUTER_API_KEY,
-    input?.apiKey,
-  );
-  const apiKeySource: StudioAiSummary["apiKeySource"] =
-    typeof process.env.OPENROUTER_API_KEY === "string" && process.env.OPENROUTER_API_KEY.trim().length > 0
-      ? "process-env"
-      : typeof projectEnv.OPENROUTER_API_KEY === "string" && projectEnv.OPENROUTER_API_KEY.trim().length > 0
-        ? "project-env"
-        : typeof input?.apiKey === "string" && input.apiKey.trim().length > 0
-          ? "config"
-          : "missing";
-  const configuredModel = firstNonEmptyString(
-    input?.model,
-    projectEnv.OPENROUTER_MODEL,
-    process.env.OPENROUTER_MODEL,
-  ) ?? null;
-  const modelSource: StudioAiSummary["modelSource"] =
-    typeof input?.model === "string" && input.model.trim().length > 0
-      ? "config"
-      : typeof projectEnv.OPENROUTER_MODEL === "string" && projectEnv.OPENROUTER_MODEL.trim().length > 0
-        ? "project-env"
-        : typeof process.env.OPENROUTER_MODEL === "string" && process.env.OPENROUTER_MODEL.trim().length > 0
-          ? "process-env"
-          : "missing";
+  const { provider, apiKey, model } = resolveAiSettings(input, projectPath);
 
   return {
-    apiKeyConfigured: typeof configuredApiKey === "string" && configuredApiKey.length > 0,
-    apiKeySource,
-    model: configuredModel,
-    modelSource,
-    enabled:
-      typeof configuredApiKey === "string" &&
-      configuredApiKey.length > 0 &&
-      typeof configuredModel === "string" &&
-      configuredModel.length > 0,
+    provider,
+    apiKeyConfigured: apiKey !== null,
+    apiKeySource: apiKey?.source ?? "missing",
+    model: model?.value ?? null,
+    modelSource: model?.source ?? "missing",
+    enabled: apiKey !== null && model !== null,
   };
+}
+
+function resolveAiSettings(input: StudioConfigInput["ai"], projectPath: string) {
+  const projectEnv = readProjectEnv(projectPath);
+  // `ai` in the Blyp config predates the other providers, so it only applies to OpenRouter.
+  const configFor = (provider: StudioAiProvider) => (provider === "openrouter" ? input : undefined);
+  const findApiKey = (provider: StudioAiProvider) => {
+    const { apiKeyEnv } = STUDIO_AI_PROVIDERS[provider];
+
+    return firstConfigured({
+      "process-env": process.env[apiKeyEnv],
+      "project-env": projectEnv[apiKeyEnv],
+      config: configFor(provider)?.apiKey,
+    });
+  };
+
+  const providers = Object.keys(STUDIO_AI_PROVIDERS) as StudioAiProvider[];
+  const chosen = firstNonEmptyString(
+    projectEnv.BLYP_STUDIO_AI_PROVIDER,
+    process.env.BLYP_STUDIO_AI_PROVIDER,
+  );
+  const provider =
+    providers.find((candidate) => candidate === chosen) ??
+    providers.find((candidate) => findApiKey(candidate)) ??
+    "openrouter";
+  const { modelEnv, defaultModel } = STUDIO_AI_PROVIDERS[provider];
+
+  return {
+    provider,
+    apiKey: findApiKey(provider),
+    model: firstConfigured({
+      config: configFor(provider)?.model,
+      "project-env": projectEnv[modelEnv],
+      "process-env": process.env[modelEnv],
+      default: defaultModel ?? undefined,
+    }),
+  };
+}
+
+/** Returns the first non-empty value, in key order, with the name of its source. */
+function firstConfigured<Source extends string>(
+  candidates: Record<Source, string | undefined>,
+): { value: string; source: Source } | null {
+  for (const source of Object.keys(candidates) as Source[]) {
+    const value = candidates[source];
+
+    if (value?.trim()) {
+      return { value, source };
+    }
+  }
+
+  return null;
 }
 
 function mergeFileConfig(

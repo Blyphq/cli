@@ -510,7 +510,7 @@ export function getAssistantStatusLabel(status: StudioAssistantStatus): string {
 
   switch (status.reason) {
     case "missing_api_key":
-      return "Missing OPENROUTER_API_KEY";
+      return "Missing AI API key";
     case "missing_model":
       return "Missing AI model";
     default:

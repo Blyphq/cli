@@ -16,6 +16,8 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@ai-sdk/anthropic": "^3.0.150",
+    "@ai-sdk/openai": "^3.0.151",
     "@blyp-cli/env": "workspace:*",
     "@openrouter/ai-sdk-provider": "^2.3.0",
     "@trpc/client": "catalog:",

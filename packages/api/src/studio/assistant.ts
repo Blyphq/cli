@@ -7,10 +7,13 @@ import {
   type StreamTextResult,
   type UIMessage,
 } from "ai";
-import { createOpenRouter } from "@openrouter/ai-sdk-provider";
 
 import { buildAssistantContext } from "./assistant-context";
-import { generateAssistantText } from "./assistant-provider";
+import {
+  assistantTemperature,
+  createAssistantModel,
+  generateAssistantText,
+} from "./assistant-provider";
 import {
   buildAssistantReplyPrompt,
   buildAssistantSystemPrompt,
@@ -19,6 +22,7 @@ import {
 import { loadNormalizedRecords } from "./query";
 
 import type {
+  StudioAiProvider,
   StudioAssistantMessage,
   StudioAssistantReplyInput,
   StudioLogDiscovery,
@@ -26,6 +30,7 @@ import type {
 } from "./types";
 
 interface AiConfigInput {
+  provider: StudioAiProvider;
   apiKey: string | null;
   model: string | null;
 }
@@ -60,11 +65,7 @@ export interface StreamAssistantInput {
   selectedPaymentTraceId?: string;
   messages: UIMessage[];
   mode?: "chat" | "describe-selection";
-  ai: {
-    apiKey: string | null;
-    model: string | null;
-    overrideModel?: string | null;
-  };
+  ai: AiConfigInput & { overrideModel?: string | null };
   preloadedRecords?: StudioNormalizedRecord[];
 }
 
@@ -97,6 +98,7 @@ export async function replyWithAssistant(
     userQuestion: latestUserMessage,
   });
   const content = await generateAssistantText({
+    provider: input.ai.provider,
     apiKey: requireApiKey(input.ai),
     model: requireModel(input.ai),
     system: buildAssistantSystemPrompt(),
@@ -143,6 +145,7 @@ export async function describeSelectionWithAssistant(
     userQuestion: "Describe this selection.",
   });
   const content = await generateAssistantText({
+    provider: input.ai.provider,
     apiKey: requireApiKey(input.ai),
     model: requireModel(input.ai),
     system: buildAssistantSystemPrompt(),
@@ -227,8 +230,10 @@ export async function streamAssistant(
           filtersSummary: summarizeFilters(input.filters),
         });
   const modelId = input.ai.overrideModel ?? requireModel(input.ai);
-  const openrouter = createOpenRouter({
+  const model = createAssistantModel({
+    provider: input.ai.provider,
     apiKey: requireApiKey(input.ai),
+    model: modelId,
   });
   const history = input.messages.slice(0, -1);
   const modelMessages = await convertToModelMessages(history);
@@ -245,7 +250,7 @@ export async function streamAssistant(
 
   return {
     result: streamText({
-      model: openrouter(modelId),
+      model,
       system: buildAssistantSystemPrompt(),
       messages: [
         ...modelMessages,
@@ -254,7 +259,7 @@ export async function streamAssistant(
           content: [{ type: "text", text: prompt }],
         },
       ],
-      temperature: 0.35,
+      temperature: assistantTemperature(input.ai.provider, 0.35),
       experimental_transform: smoothStream(),
     }),
     references: context.references,

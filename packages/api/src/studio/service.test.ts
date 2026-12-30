@@ -2099,7 +2099,7 @@ describe("studio DB mode", () => {
         level: "info",
         logDir: "",
         clientLogging: { enabled: false, path: "" },
-        ai: { apiKeyConfigured: false, apiKeySource: "missing" as const, model: null, modelSource: "missing" as const, enabled: false },
+        ai: { provider: "openrouter" as const, apiKeyConfigured: false, apiKeySource: "missing" as const, model: null, modelSource: "missing" as const, enabled: false },
         studio: { sections: [] },
         connectors: { posthog: { enabled: false, mode: "auto", host: "", serviceName: "", errorTracking: { enabled: false, mode: "auto", enableExceptionAutocapture: false, ready: false, status: "missing" as const } }, sentry: { enabled: false, mode: "auto", ready: false, status: "missing" as const }, otlp: [] },
       },
@@ -2736,6 +2736,7 @@ function buildDbConfig({
       logDir: "",
       clientLogging: { enabled: false, path: "" },
       ai: {
+        provider: "openrouter" as const,
         apiKeyConfigured: false,
         apiKeySource: "missing" as const,
         model: null,

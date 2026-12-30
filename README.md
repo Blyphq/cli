@@ -16,7 +16,7 @@ Today, Studio is designed around:
 - inspecting a target project from your local machine
 - running a local web app at `http://localhost:3003`
 - connecting assistant workflows to a specific project path
-- using project-level AI settings, including `OPENROUTER_API_KEY` and `OPENROUTER_MODEL`
+- using project-level AI settings for OpenRouter, OpenAI, or Anthropic
 
 When you run `blyp studio [targetPath]`, the CLI:
 
@@ -29,6 +29,20 @@ When you run `blyp studio [targetPath]`, the CLI:
 If the frontend is already running, the CLI reuses it and opens the target project directly.
 
 Studio can now be launched from any project through the published CLI package. When the command is run inside the `blyp-cli` repo it can still use the local Studio app during development, but published installs use the packaged Studio server bundled with `@blyp/cli`.
+
+### Studio AI Providers
+
+The Studio assistant works with a key from any of these providers. Set it in your shell or in the target project's `.env`:
+
+| Provider | API key | Model | Default model |
+| --- | --- | --- | --- |
+| OpenRouter | `OPENROUTER_API_KEY` | `OPENROUTER_MODEL` | None, the CLI asks |
+| OpenAI | `OPENAI_API_KEY` | `OPENAI_MODEL` | `gpt-6.2-sol` |
+| Anthropic | `ANTHROPIC_API_KEY` | `ANTHROPIC_MODEL` | `claude-sonnet-5-6` |
+
+Studio uses OpenRouter when its key is set. If only the OpenAI and Anthropic keys are set, the CLI asks which one to use and saves the answer to the project's `.env` as `BLYP_STUDIO_AI_PROVIDER`. Set that variable to `openrouter`, `openai`, or `anthropic` to choose a provider yourself.
+
+`ai.apiKey` and `ai.model` in `blyp.config.*` apply to OpenRouter only.
 
 ## What The CLI Does
 

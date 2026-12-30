@@ -74,11 +74,14 @@ export interface StudioClientLoggingSummary {
   path: string;
 }
 
+export type StudioAiProvider = "openrouter" | "openai" | "anthropic";
+
 export interface StudioAiSummary {
+  provider: StudioAiProvider;
   apiKeyConfigured: boolean;
   apiKeySource: "process-env" | "project-env" | "config" | "missing";
   model: string | null;
-  modelSource: "config" | "project-env" | "process-env" | "missing";
+  modelSource: "config" | "project-env" | "process-env" | "default" | "missing";
   enabled: boolean;
 }
 
@@ -1159,7 +1162,7 @@ export interface StudioAssistantReference {
 
 export interface StudioAssistantStatus {
   enabled: boolean;
-  provider: "openrouter";
+  provider: StudioAiProvider;
   model: string | null;
   availableModels: string[];
   apiKeySource: StudioAiSummary["apiKeySource"];

@@ -29,7 +29,7 @@ describe("studio assistant status helpers", () => {
         enabled: false,
         reason: "missing_api_key",
       }),
-    ).toBe("Missing OPENROUTER_API_KEY");
+    ).toBe("Missing AI API key");
 
     expect(
       getAssistantStatusLabel({

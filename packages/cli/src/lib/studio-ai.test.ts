@@ -10,7 +10,6 @@ import { ensureStudioAiSetup } from "./studio-ai.js";
 vi.mock("@clack/prompts", () => ({
   cancel: vi.fn(),
   isCancel: () => false,
-  note: vi.fn(),
   password: vi.fn(),
   select: vi.fn(),
 }));

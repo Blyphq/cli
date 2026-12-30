@@ -26,6 +26,7 @@ import { getLogFacets } from "./facets";
 import { buildGroupDetails } from "./grouping";
 import { analyzeHttpRecords } from "./http-section";
 import { discoverLogFiles } from "./logs";
+import { STUDIO_AI_PROVIDERS } from "./models";
 import { buildStudioOverview } from "./overview";
 import { buildPaymentTraceDetail, buildPaymentsOverview } from "./payments";
 import { loadProjectClaudeMd } from "./project-context";
@@ -787,8 +788,9 @@ export async function generateStudioChatTitle(input: {
   const config = await discoverStudioConfig(project);
   const ai = resolveStudioAiCredentials(config, project.absolutePath);
   const title = await generateAssistantText({
+    provider: ai.provider,
     apiKey: ai.apiKey ?? "",
-    model: "x-ai/grok-4.1-fast",
+    model: STUDIO_AI_PROVIDERS[ai.provider].titleModel,
     system:
       "Generate a concise chat title from the user's first message. Return only the title, no quotes, no markdown, no punctuation wrappers, and keep it under 48 characters.",
     prompt: input.prompt,
@@ -889,11 +891,7 @@ export async function streamStudioAssistant(input: {
     messages: input.messages,
     mode: input.mode,
     preloadedRecords,
-    ai: {
-      apiKey: ai.apiKey,
-      model: ai.model,
-      overrideModel: input.model,
-    },
+    ai: { ...ai, overrideModel: input.model },
   });
 }
 

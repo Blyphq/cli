@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { readFile, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 
-import { cancel, isCancel, note, password, select } from "@clack/prompts";
+import { cancel, isCancel, password, select } from "@clack/prompts";
 import { createJiti } from "jiti";
 
 import { CliError } from "./errors.js";
@@ -27,6 +27,18 @@ export const STUDIO_AI_MODELS = [
   "z-ai/glm-5",
 ] as const;
 
+/** Listed in the order Studio looks for a key. Keep in sync with `packages/api/src/studio/models.ts`. */
+const PROVIDERS = {
+  openrouter: { label: "OpenRouter", apiKeyEnv: "OPENROUTER_API_KEY" },
+  openai: { label: "OpenAI", apiKeyEnv: "OPENAI_API_KEY" },
+  anthropic: { label: "Anthropic", apiKeyEnv: "ANTHROPIC_API_KEY" },
+} as const;
+
+type Provider = keyof typeof PROVIDERS;
+
+const PROVIDER_NAMES = Object.keys(PROVIDERS) as Provider[];
+const PROVIDER_ENV = "BLYP_STUDIO_AI_PROVIDER";
+
 interface StudioCliConfig {
   ai?: {
     apiKey?: string;
@@ -43,65 +55,103 @@ export async function ensureStudioAiSetup(projectPath: string): Promise<void> {
 
   const config = loadProjectConfig(projectPath);
   const projectEnv = await readProjectEnv(projectPath);
-  let apiKey =
+  const hasApiKey = (provider: Provider) =>
     firstNonEmptyString(
-      process.env.OPENROUTER_API_KEY,
-      projectEnv.OPENROUTER_API_KEY,
-      config.ai?.apiKey,
-    ) ?? null;
-  let model =
-    firstNonEmptyString(
+      process.env[PROVIDERS[provider].apiKeyEnv],
+      projectEnv[PROVIDERS[provider].apiKeyEnv],
+      provider === "openrouter" ? config.ai?.apiKey : undefined,
+    ) !== undefined;
+  const available = PROVIDER_NAMES.filter(hasApiKey);
+  let provider =
+    readChosenProvider(projectEnv) ??
+    (available.includes("openrouter") || available.length === 1 ? available[0] : undefined);
+
+  if (!provider) {
+    provider = await promptForProvider(available.length > 0 ? available : PROVIDER_NAMES);
+
+    if (available.length > 0) {
+      await saveEnvValue(projectPath, PROVIDER_ENV, provider);
+    }
+  }
+
+  if (!hasApiKey(provider)) {
+    await saveEnvValue(projectPath, PROVIDERS[provider].apiKeyEnv, await promptForApiKey(provider));
+  }
+
+  // OpenAI and Anthropic have a default model, so only OpenRouter needs one chosen here.
+  if (
+    provider === "openrouter" &&
+    !firstNonEmptyString(
       config.ai?.model,
       projectEnv.OPENROUTER_MODEL,
       process.env.OPENROUTER_MODEL,
-    ) ?? null;
+    )
+  ) {
+    await saveEnvValue(projectPath, "OPENROUTER_MODEL", await promptForOpenRouterModel());
+  }
+}
 
-  if (apiKey && model) {
-    return;
+function readChosenProvider(projectEnv: Record<string, string>): Provider | undefined {
+  const value = firstNonEmptyString(projectEnv[PROVIDER_ENV], process.env[PROVIDER_ENV]);
+
+  if (!value) {
+    return undefined;
   }
 
-  note(
-    "Studio AI needs an OpenRouter API key and model before the assistant can work.\nMissing values will be saved to the target project's .env file.",
-    "AI Setup",
-  );
+  const provider = PROVIDER_NAMES.find((name) => name === value);
 
-  if (!apiKey) {
-    const input = await password({
-      message: "Enter your OpenRouter API key",
+  if (!provider) {
+    throw new CliError(`${PROVIDER_ENV} must be one of: ${PROVIDER_NAMES.join(", ")}.`);
+  }
+
+  return provider;
+}
+
+async function promptForProvider(providers: Provider[]): Promise<Provider> {
+  return requireAnswer(
+    await select({
+      message: "Choose the Studio AI provider (saved to .env)",
+      options: providers.map((value) => ({ value, label: PROVIDERS[value].label })),
+    }),
+  );
+}
+
+async function promptForApiKey(provider: Provider): Promise<string> {
+  return requireAnswer(
+    await password({
+      message: `Enter your ${PROVIDERS[provider].label} API key (saved to .env)`,
       validate(value) {
         return value.trim().length > 0 ? undefined : "API key is required.";
       },
-    });
+    }),
+  );
+}
 
-    if (isCancel(input)) {
-      cancel("Studio AI onboarding was cancelled.");
-      throw new CliError("Studio AI onboarding was cancelled.");
-    }
-
-    apiKey = input;
-    await upsertEnvValue(projectPath, "OPENROUTER_API_KEY", input);
-    process.env.OPENROUTER_API_KEY = input;
-  }
-
-  if (!model) {
-    const selected = await select({
-      message: "Choose the Studio AI model",
+async function promptForOpenRouterModel(): Promise<string> {
+  return requireAnswer(
+    await select({
+      message: "Choose the Studio AI model (saved to .env)",
       options: STUDIO_AI_MODELS.map((value) => ({
         value,
         label: value,
       })),
       initialValue: "openai/gpt-5.4",
-    });
+    }),
+  );
+}
 
-    if (isCancel(selected)) {
-      cancel("Studio AI onboarding was cancelled.");
-      throw new CliError("Studio AI onboarding was cancelled.");
-    }
-
-    model = selected;
-    await upsertEnvValue(projectPath, "OPENROUTER_MODEL", selected);
-    process.env.OPENROUTER_MODEL = selected;
+function requireAnswer<T>(answer: T | symbol): T {
+  if (isCancel(answer)) {
+    cancel("Studio AI onboarding was cancelled.");
+    throw new CliError("Studio AI onboarding was cancelled.");
   }
+
+  return answer as T;
+}
+
+async function saveEnvValue(projectPath: string, key: string, value: string): Promise<void> {
+  await upsertEnvValue(projectPath, key, value);
+  process.env[key] = value;
 }
 
 function loadProjectConfig(projectPath: string): StudioCliConfig {

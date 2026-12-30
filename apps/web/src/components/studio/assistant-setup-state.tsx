@@ -30,8 +30,9 @@ export function AssistantSetupState({ status }: AssistantSetupStateProps) {
       />
       <CardContent className="space-y-2 text-xs text-muted-foreground">
         <p>
-          Studio AI needs an <code>OPENROUTER_API_KEY</code> and a selected model. The
-          CLI onboarding can write these into the target project for you.
+          Studio AI needs an <code>OPENAI_API_KEY</code>, <code>ANTHROPIC_API_KEY</code>, or{" "}
+          <code>OPENROUTER_API_KEY</code>. OpenRouter also needs a selected model. The CLI
+          onboarding can write these into the target project for you.
         </p>
         {!status.projectContext.claudeMdPresent ? (
           <p>
